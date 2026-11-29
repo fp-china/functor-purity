@@ -299,7 +299,7 @@
                         {} (:font-size 14)
                           :color $ hsl 230 70 70
                           :line-height |14px
-                        , nil
+                        , None
                       space-x 2
                       <> (:idx info)
                         {}
