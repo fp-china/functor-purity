@@ -299,7 +299,7 @@
                         {} (:font-size 14)
                           :color $ hsl 230 70 70
                           :line-height |14px
-                        , nil
+                        , None
                       space-x 2
                       <> (:idx info)
                         {}
@@ -650,6 +650,7 @@
           :schema $ quote $ Fn Input
             -> $ List Message
             :generics Input
+            :open :decode
         'decode-state-tree $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-state-tree (raw)
             let
@@ -682,7 +683,7 @@
                   decode-map-as (storage-map raw) FormState
               (:none) (FormState :content |)
           :examples $ []
-          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> FormState) (:generics StateValue)
+          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> FormState) (:generics StateValue) (:open :decode)
         'read-root-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-root-state (states)
             match (get states :data)
@@ -691,7 +692,7 @@
                   decode-map-as (storage-map raw) RootState
               (:none) (RootState :content | :voice? false)
           :examples $ []
-          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> RootState) (:generics StateValue)
+          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> RootState) (:generics StateValue) (:open :decode)
         'state-cursor $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn state-cursor (states)
             match (get states :cursor)
@@ -703,6 +704,7 @@
           :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue)
             -> $ List respo.schema/CoordKey
             :generics StateValue
+            :open :decode
         'storage-map $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn storage-map (raw)
             if (struct? raw) (&struct:to-map raw)
@@ -711,6 +713,7 @@
           :schema $ quote $ Fn Input
             -> $ Map Tag Dynamic
             :generics Input
+            :open :decode
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :states
@@ -728,6 +731,7 @@
           :schema $ quote $ Fn (Map K V) K
             -> $ Map K V
             :generics K V
+            :open :decode
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.schema
     'app.updater $ %{} 'FileEntry
