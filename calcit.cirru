@@ -36,7 +36,7 @@
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'formatter! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn formatter! () (load-console-formatter!) &unit
+          :code $ quote $ defn formatter! () (calcit.js/load-console-formatter!) &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'fullscreen! $ %{} 'CodeEntry (:doc |)
