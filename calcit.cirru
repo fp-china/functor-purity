@@ -232,8 +232,9 @@
                   :cursor :pointer
                 fn (e d!)
                   hint-fn $ Fn respo.schema/RespoEvent
-                    Fn schema/Op $ -> Unit
+                    Fn schema/Op (-> Unit) (:features :io :state)
                     -> Unit
+                    :features :io :state
                   d! $ schema/Op :clear
                   host/clear-audio!
                   , &unit
@@ -299,7 +300,7 @@
                         {} (:font-size 14)
                           :color $ hsl 230 70 70
                           :line-height |14px
-                        , None
+                        , nil
                       space-x 2
                       <> (:idx info)
                         {}
@@ -382,7 +383,7 @@
           :code $ quote $ defmacro load-archive (path)
             let
                 archive $ decode-map-as
-                  parse-cirru-edn $ read-file path
+                  .unwrap $ try-parse-cirru-edn-as (read-file path) (Map Tag schema/ArchiveField)
                   , schema/Archive
                 idx $ :idx archive
                 title $ :title archive
@@ -596,6 +597,13 @@
             :messages $ List app.schema/Message
           :examples $ []
           :schema $ quote StructDef
+        'ArchiveField $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion ArchiveField String
+            List $ Map Tag app.schema/ArchiveLeaf
+          :examples $ []
+        'ArchiveLeaf $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion ArchiveLeaf String Number Bool
+          :examples $ []
         'EditorState $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion EditorState RootState FormState
           :examples $ []
@@ -642,7 +650,7 @@
           :code $ quote $ defn decode-message (raw)
             decode-map-as (storage-map raw) Message
           :examples $ []
-          :schema $ quote $ Fn Input (-> Message) (:generics Input)
+          :schema $ quote $ Fn Input (-> Message) (:generics Input) (:open :decode)
         'decode-messages $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-messages (raw)
             if (list? raw) (map raw decode-message) (raise |Invalid-message-list)
@@ -666,6 +674,7 @@
           :schema $ quote $ Fn Input
             -> $ Map Tag StateNode
             :generics Input
+            :open :decode
         'decode-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-store (raw)
             let
@@ -674,25 +683,27 @@
                 decode-state-tree $ .unwrap $ get fields :states
                 , :messages $ decode-messages $ .unwrap (get fields :messages)
           :examples $ []
-          :schema $ quote $ Fn Input (-> Store) (:generics Input)
+          :schema $ quote $ Fn Input (-> Store) (:generics Input) (:open :decode)
         'read-form-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-form-state (states)
             match (get states :data)
               (:some raw)
-                if (nil? raw) (FormState :content |)
-                  decode-map-as (storage-map raw) FormState
+                match raw
+                  (FormState state) state
+                  _ $ decode-map-as raw FormState
               (:none) (FormState :content |)
           :examples $ []
-          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> FormState) (:generics StateValue) (:open :decode)
+          :schema $ quote $ Fn (Map respo.schema/CoordKey StateNode) (-> FormState)
         'read-root-state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-root-state (states)
             match (get states :data)
               (:some raw)
-                if (nil? raw) (RootState :content | :voice? false)
-                  decode-map-as (storage-map raw) RootState
+                match raw
+                  (RootState state) state
+                  _ $ decode-map-as raw RootState
               (:none) (RootState :content | :voice? false)
           :examples $ []
-          :schema $ quote $ Fn (Map respo.schema/CoordKey StateValue) (-> RootState) (:generics StateValue) (:open :decode)
+          :schema $ quote $ Fn (Map respo.schema/CoordKey StateNode) (-> RootState)
         'state-cursor $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn state-cursor (states)
             match (get states :cursor)
@@ -707,8 +718,10 @@
             :open :decode
         'storage-map $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn storage-map (raw)
-            if (struct? raw) (&struct:to-map raw)
-              decode-map-as raw $ Map Tag Dynamic
+            match (try-struct->map raw)
+              (:some m) m
+              (:none)
+                decode-map-as raw $ Map Tag Dynamic
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ Map Tag Dynamic
