@@ -187,7 +187,7 @@
                         :cursor :pointer
                         :font-family ui/font-fancy
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ app.schema/Op :edit-state cursor $ assoc state :voice?
@@ -205,7 +205,7 @@
                     , None
           :examples $ []
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
-            Fn reel.typed/Control $ -> Unit
+            Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :features :io :state
         'comp-header $ %{} 'CodeEntry (:doc |)
@@ -218,7 +218,7 @@
               span $ {}
               span
                 {} $ :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                   host/fullscreen!
@@ -231,7 +231,7 @@
                   :vertical-align :middle
                   :cursor :pointer
                 fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op (-> Unit) (:features :io :state)
                     -> Unit
                     :features :io :state
@@ -252,7 +252,7 @@
                 :placeholder |Reply...
                 :style $ .merge ui/textarea ui/expand $ {} (:height 40) (:line-height |24px) (:border :none)
                 :on-input $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                   d! $ app.schema/Op :edit-state cursor $ assoc state :content
@@ -260,7 +260,7 @@
                   , &unit
                 :autofocus true
                 :on-keydown $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                   let
@@ -282,13 +282,12 @@
                 {} (:padding "|16px 0") (:line-height |36px)
               respo.core/keyed-> ({})
                 -> reading-list $ map $ fn (info)
-                  hint-fn $ Fn Archive $ -> respo.schema/ChildPair
                   respo.core/keyed-element (:idx info)
                     div
                       {} (:class-name |hover-item)
                         :style $ .merge ui/row-middle $ {} (:cursor :pointer) (:padding "|0 8px")
                         :on-click $ fn (e d!)
-                          hint-fn $ Fn respo.schema/RespoEvent
+                          fn-type $ Fn respo.schema/RespoEvent
                             Fn schema/Op $ -> Unit
                             -> Unit
                           host/cancel-speech!
@@ -296,11 +295,7 @@
                             read-content (:messages info) 0 d!
                             swap-messages (:messages info) d!
                           , &unit
-                      comp-icon :link
-                        {} (:font-size 14)
-                          :color $ hsl 230 70 70
-                          :line-height |14px
-                        , nil
+                      comp-i :link 14 $ hsl 230 70 70
                       space-x 2
                       <> (:idx info)
                         {}
@@ -361,7 +356,6 @@
               respo.core/keyed->
                 {} $ :id |message-area
                 map-indexed ms $ fn (idx message)
-                  hint-fn $ Fn Number schema/Message $ -> respo.schema/ChildPair
                   respo.core/keyed-component idx $ comp-message message
               if (empty? ms)
                 Some $ div
@@ -374,6 +368,13 @@
               space-y 80
           :examples $ []
           :schema $ quote $ Fn (List schema/Message) (-> respo.schema/Component) (:features :state)
+        'decode-archive-text $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-archive-text (text)
+            decode-map-as
+              .unwrap $ try-parse-cirru-edn-as text $ Map Tag schema/ArchiveField
+              , schema/Archive
+          :examples $ []
+          :schema $ quote $ Fn String (-> schema/Archive) (:open :decode)
         'effect-render-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defeffect effect-render-icon (label) (action el at?)
             host/render-icon! el $ decode-map-as label 'String
@@ -381,33 +382,10 @@
           :schema $ quote $ Fn String (-> respo.schema/Effect)
         'load-archive $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defmacro load-archive (path)
-            let
-                archive $ decode-map-as
-                  .unwrap $ try-parse-cirru-edn-as (read-file path) (Map Tag schema/ArchiveField)
-                  , schema/Archive
-                idx $ :idx archive
-                title $ :title archive
-                messages $ map (:messages archive)
-                  fn (message)
-                    let
-                        author $ :author message
-                        body $ :text message
-                        code-form $ match (:code? message)
-                          (:some code?)
-                            quasiquote $ calcit.core/Option :some ~code?
-                          (:none)
-                            quote $ calcit.core/Option :none
-                        floor-form $ match (:floor message)
-                          (:some floor-value)
-                            quasiquote $ calcit.core/Option :some ~floor-value
-                          (:none)
-                            quote $ calcit.core/Option :none
-                      quasiquote $ app.schema/Message :author ~author :text ~body :code? ~code-form :floor ~floor-form
-              quasiquote $ app.schema/Archive :idx ~idx :title ~title :messages $ [] ~@messages
+            quasiquote $ app.comp.container/decode-archive-text $ include-text ~path
           :examples $ []
           :schema $ quote $ Macro (Expr String)
-            -> $ Expr Archive
-            :capabilities :fs-read
+            -> $ Expr schema/Archive
         'read-content $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-content (messages idx d!)
             when
@@ -518,16 +496,15 @@
                 typed/record-op updater (deref *reel) action (generate-id!) (shared/now-ms)
               (reel.typed/Control control)
                 typed/apply-control updater (deref *reel) control
-            , &unit
+            render-app!
           :examples $ []
-          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :state)
+          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             when config/dev? $ host/formatter!
             println "|Running mode:" $ if config/dev? |dev |release
             host/initialize-speech!
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             listen-devtools-toggle! |k $ fn () $ dispatch! (reel.typed/Control :toggle)
             println "|App started."
             , &unit
@@ -547,9 +524,9 @@
           :code $ quote $ defn reload! ()
             match (host/build-error)
               (:none)
-                do (remove-watch! *reel :changes) (clear-cache!)
-                  add-watch! *reel :changes $ fn (reel prev) (render-app!)
+                do (clear-cache!)
                   reset! *reel $ typed/refresh updater @*reel schema/store
+                  render-app!
                   host/show-hud! |ok~ |Ok
               (:some error-text) (host/show-hud! |error error-text)
           :examples $ []
@@ -558,10 +535,10 @@
           :code $ quote $ defn render-app! ()
             render-with! (mount-target)
               fn () $ comp-container @*reel $ fn (control)
-                hint-fn $ Fn typed/Control $ -> Unit
+                fn-type $ Fn typed/Control (-> Unit) (:features :io :state)
                 dispatch! control
               fn (op)
-                hint-fn $ Fn schema/Op $ -> Unit
+                fn-type $ Fn schema/Op $ -> Unit
                 when config/dev? $ println |Dispatch: op
                 dispatch! op
           :examples $ []
